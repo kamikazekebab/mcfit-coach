@@ -1,0 +1,20 @@
+{
+  "name": "McFit Kraft-Coach – Periodisierung & RIR",
+  "short_name": "Kraft-Coach",
+  "description": "Local-First Krafttraining-, Periodisierungs- & Autoregulations-Coach für McFit-Equipment mit Micro-Plates, RIR-Steuerung und Google Drive Sync.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
