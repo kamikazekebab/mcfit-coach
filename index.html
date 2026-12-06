@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080c14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>McFit Kraft-Coach – Pläne, 2D-Übungsdatenbank &amp; Autoregulation</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar / Mobile Bottom Navigation (6 Reiter) -->
+    <aside class="app-nav" aria-label="Hauptbereich">
+      <div class="nav-brand">
+        <div class="brand-mark" aria-hidden="true">MC</div>
+        <div class="brand-text">
+          <span class="brand-title">McFit Coach <span class="v-tag">PRO</span></span>
+          <span class="brand-sub">Smart Autoregulation</span>
+        </div>
+      </div>
+
+      <nav class="nav-links" aria-label="Ansichten">
+        <button type="button" class="nav-btn is-active" data-view="training" aria-current="page" id="nav-training">
+          <span class="nav-icon" aria-hidden="true">🏋️</span>
+          <span class="nav-label">Training</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="plans" id="nav-plans">
+          <span class="nav-icon" aria-hidden="true">🗂️</span>
+          <span class="nav-label">Pläne</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="database" id="nav-database">
+          <span class="nav-icon" aria-hidden="true">📚</span>
+          <span class="nav-label">Übungen</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="history" id="nav-history">
+          <span class="nav-icon" aria-hidden="true">📒</span>
+          <span class="nav-label">Verlauf</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="analytics" id="nav-analytics">
+          <span class="nav-icon" aria-hidden="true">📈</span>
+          <span class="nav-label">Stats</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="settings" id="nav-settings">
+          <span class="nav-icon" aria-hidden="true">⚙️</span>
+          <span class="nav-label">Setup</span>
+        </button>
+      </nav>
+
+      <div class="nav-sync-box">
+        <button type="button" class="sync-pill" id="global-sync-pill">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="global-sync-text">Lokal gespeichert</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Hauptinhalt -->
+    <main class="app-main" id="app-main">
+      <!-- ANSICHT 1: TRAINING (FOKUS-MODUS + UNDO + ON-THE-FLY ERSATZ) -->
+      <section class="view is-active" id="view-training">
+        <header class="workout-header card">
+          <div class="header-main-row">
+            <div class="workout-identity">
+              <div class="workout-pill-row">
+                <span class="workout-badge" id="workout-type-badge">Tag A</span>
+                <span class="phase-badge" id="meso-phase-badge">Einheit 1/18 · Akkumulation</span>
+                <button type="button" class="btn-ghost btn-xs" id="btn-switch-day">
+                  ⇄ Tag wechseln
+                </button>
+                <button type="button" class="btn-undo btn-xs" id="btn-undo-action" disabled aria-label="Letzte Aktion rückgängig machen">
+                  ↩ Rückgängig
+                </button>
+              </div>
+              <h1 class="workout-title" id="workout-focus-title">Knie-Dominanz, Horizontaldruck &amp; Schulterbalance</h1>
+              <p class="muted-text" id="active-plan-sublabel" style="font-size:0.8rem;">Plan: McFit Ganzkörper A/B – Hybrid</p>
+            </div>
+
+            <div class="meso-mini-box">
+              <div class="meso-mini-top">
+                <span id="meso-mode-label">Modus: Hybrid</span>
+                <strong id="meso-progress-pct">1 / 18</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-label="Mesozyklus Fortschritt" aria-valuemin="0" aria-valuemax="18" aria-valuenow="1" id="meso-progress-wrap">
+                <div class="progress-fill" id="meso-progress-fill" style="width: 6%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-chips-bar" role="group" aria-label="Schnellschalter fürs Training">
+            <button type="button" class="studio-chip is-on" id="chip-microplates" aria-pressed="true">
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span>Micro-Plates (0,5 kg)</span>
+            </button>
+            <button type="button" class="studio-chip" id="chip-minimal" aria-pressed="false">
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span>20-Min Minimal</span>
+            </button>
+            <button type="button" class="studio-chip" id="chip-wakelock" aria-pressed="false">
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span id="wakelock-label">☀️ Display wach</span>
+            </button>
+            <button type="button" class="studio-chip" id="chip-expand-all" aria-pressed="false">
+              <span>↕ Alle aufklappen</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="training-banners" class="banners-stack"></div>
+        <div id="precheck-container"></div>
+        <div id="primer-container"></div>
+
+        <!-- Fokus-Akkordeon der Übungs-Slots -->
+        <div id="slots-container" class="slots-stack"></div>
+
+        <!-- Minimal-Modus Info -->
+        <div class="card minimal-reveal-card is-hidden" id="minimal-reveal-card">
+          <div>
+            <strong>20-Minuten Minimal-Modus aktiv</strong>
+            <p class="muted-text">Nur die Hauptübungen sind eingeblendet. Doch noch Energie?</p>
+          </div>
+          <button type="button" class="btn-secondary" id="btn-reveal-all">
+            Restliche Übungen zeigen
+          </button>
+        </div>
+
+        <!-- Abschluss-Karte -->
+        <footer class="card workout-footer-card">
+          <div class="footer-progress-row">
+            <span id="session-sets-summary" class="muted-text">0 Arbeitssätze geloggt (noch nicht im Verlauf gespeichert)</span>
+            <button type="button" class="btn-ghost btn-xs" id="btn-reset-session">Einheit zurücksetzen</button>
+          </div>
+          <label class="visually-hidden" for="workout-note-input">Trainingsnotiz</label>
+          <input type="text" id="workout-note-input" placeholder="Kurze Notiz (optional, z. B. Rack voll → Beinpresse genutzt)...">
+          <button type="button" class="btn-primary btn-lg" id="btn-finish-workout">
+            ✓ Workout abschließen &amp; im Verlauf speichern
+          </button>
+        </footer>
+      </section>
+
+      <!-- ANSICHT 2: TRAININGSPLÄNE (NACH PROFIL & FOKUS) -->
+      <section class="view" id="view-plans">
+        <header class="view-header">
+          <div>
+            <h1>Trainingspläne nach Ziel &amp; Profil</h1>
+            <p class="muted-text">Wähle das passende System für deinen Fokus – deine gespeicherten Arbeitsgewichte bleiben bei jedem Planwechsel komplett erhalten!</p>
+          </div>
+        </header>
+
+        <div id="plans-list" class="plans-stack"></div>
+      </section>
+
+      <!-- ANSICHT 3: ÜBUNGSDATENBANK (MIT FILTERN & 2D-START/END-GRAFIKEN) -->
+      <section class="view" id="view-database">
+        <header class="view-header">
+          <div>
+            <h1>McFit-Übungsdatenbank (mit 2D-Bewegungsablauf)</h1>
+            <p class="muted-text">Alle Übungen mit Start- &amp; Endposition, Eignungs-Filtern, Sofort-Ersatzgeräten und Direkt-Übernahme ins Training.</p>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="btn-open-new-db-ex">
+            + Eigene Übung anlegen
+          </button>
+        </header>
+
+        <div class="card db-filter-card">
+          <div class="db-filter-grid">
+            <div class="form-row">
+              <label for="db-search">Suche</label>
+              <input type="text" id="db-search" placeholder="z. B. Bankdrücken, Kabel, Beinbeuger...">
+            </div>
+            <div class="form-row">
+              <label for="db-filter-suitability">Fokus / Eignung</label>
+              <select id="db-filter-suitability">
+                <option value="ALL">Alle Ziele &amp; Profile</option>
+                <option value="powerlifting">Powerlifting &amp; Maximalkraft</option>
+                <option value="hypertrophy">Bodybuilding &amp; Muskelaufbau</option>
+                <option value="fitness">Fitness &amp; Einsteiger</option>
+                <option value="joint_friendly">Gelenk- &amp; Rückenschonend 35+</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="db-filter-muscle">Muskelgruppe</label>
+              <select id="db-filter-muscle">
+                <option value="ALL">Alle Muskelgruppen</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="db-filter-equip">Equipment</label>
+              <select id="db-filter-equip">
+                <option value="ALL">Alle Geräte</option>
+                <option value="barbell">Langhantel / Scheiben</option>
+                <option value="dumbbell">Kurzhanteln</option>
+                <option value="cable">Kabelzug</option>
+                <option value="machine">Maschine</option>
+              </select>
+            </div>
+          </div>
+          <div class="muted-text" id="db-count-label" style="margin-top:8px;"></div>
+        </div>
+
+        <div id="db-exercises-grid" class="db-grid"></div>
+      </section>
+
+      <!-- ANSICHT 4: VERLAUF & EDITOR -->
+      <section class="view" id="view-history">
+        <header class="view-header">
+          <div>
+            <h1>Verlauf &amp; Tagebuch</h1>
+            <p class="muted-text">Einheiten prüfen, Sätze nachträglich korrigieren oder Fehleinträge löschen</p>
+          </div>
+          <div class="history-filters">
+            <label class="visually-hidden" for="history-filter-type">Trainingstag filtern</label>
+            <select id="history-filter-type">
+              <option value="ALL">Alle Trainingstage</option>
+            </select>
+            <label class="visually-hidden" for="history-filter-exercise">Übung filtern</label>
+            <select id="history-filter-exercise">
+              <option value="ALL">Alle Übungen</option>
+            </select>
+          </div>
+        </header>
+
+        <div id="history-list" class="history-stack"></div>
+      </section>
+
+      <!-- ANSICHT 5: FORTSCHRITT & ANALYTICS -->
+      <section class="view" id="view-analytics">
+        <header class="view-header">
+          <div>
+            <h1>Fortschritt &amp; Kraftwerte</h1>
+            <p class="muted-text">E1RM-Entwicklung pro Übung, Wochen-Konsistenz und Körpergewicht</p>
+          </div>
+        </header>
+
+        <div class="kpi-grid" id="analytics-kpis"></div>
+
+        <div class="analytics-grid">
+          <article class="card chart-card chart-wide">
+            <div class="chart-header">
+              <div>
+                <h2>E1RM-Kraftverlauf</h2>
+                <p class="muted-text">Geschätztes 1-Rep-Max (effektive Last in kg)</p>
+              </div>
+              <label class="visually-hidden" for="chart-e1rm-filter">Übungsauswahl für E1RM-Diagramm</label>
+              <select id="chart-e1rm-filter"></select>
+            </div>
+            <div class="chart-canvas-wrap" id="chart-e1rm"></div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <h2>Körpergewicht (kg)</h2>
+                <p class="muted-text">Gewichtstrend über die Zeit</p>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap" id="chart-bodyweight"></div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="chart-header">
+              <div>
+                <h2>Wochen-Konsistenz</h2>
+                <p class="muted-text">Trainings pro Woche (letzte 8 Wochen)</p>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap" id="chart-frequency"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <h2>Gespeicherte Arbeitsgewichte aller Übungen</h2>
+          <div id="analytics-exercise-table" class="analytics-table-wrap"></div>
+        </article>
+      </section>
+
+      <!-- ANSICHT 6: SETUP, QR-KOPPLUNG & CLOUD-SYNC -->
+      <section class="view" id="view-settings">
+        <header class="view-header">
+          <div>
+            <h1>Setup, Handy-Kopplung &amp; Sync</h1>
+            <p class="muted-text">QR-Code fürs Smartphone, Google-Sheets-Sync und biologische Parameter</p>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <article class="card qr-pair-card">
+            <h2>📱 Handy in 5 Sekunden koppeln</h2>
+            <p class="muted-text">Scanne diesen Code mit deiner Handykamera, um die App direkt inklusive deiner privaten Sync-Verbindung zu öffnen.</p>
+
+            <div class="form-stack">
+              <div class="form-row">
+                <label for="setting-public-app-url">Öffentliche App-Adresse (z. B. GitHub Pages oder Netlify)</label>
+                <input type="url" id="setting-public-app-url" placeholder="https://kamikazekebab.github.io/mcfit-coach/">
+              </div>
+
+              <div class="qr-box" id="qr-code-container"></div>
+
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="btn-copy-pair-link">📋 Handy-Startlink kopieren</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2>☁️ Google Sheets Sync (McFit_Coach_Log)</h2>
+            <div class="sync-status-card">
+              <div class="sync-status-line">
+                <span>Status:</span>
+                <strong id="settings-sync-status-label">Nur lokal</strong>
+              </div>
+              <div class="sync-status-line">
+                <span>Warteschlange:</span>
+                <strong id="settings-sync-queue-label">0 Änderungen</strong>
+              </div>
+              <div class="sync-status-line">
+                <span>Letzter Sync:</span>
+                <strong id="settings-last-sync-label">Noch nie</strong>
+              </div>
+            </div>
+
+            <div class="form-stack">
+              <div class="form-row">
+                <label for="setting-gas-url">Google Apps Script Web-App-URL (.../exec)</label>
+                <input type="url" id="setting-gas-url" placeholder="https://script.google.com/macros/s/.../exec">
+              </div>
+
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="btn-test-sync">Speichern &amp; Testen</button>
+                <button type="button" class="btn-primary" id="btn-sync-now">Jetzt synchronisieren</button>
+              </div>
+
+              <div class="divider"></div>
+              <h3>Lokales Datei-Backup</h3>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary btn-sm" id="btn-export-json">⬇ JSON Export</button>
+                <label class="btn-secondary btn-sm file-btn">
+                  ⬆ JSON Import
+                  <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+                </label>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2>🎯 Profil &amp; Wiederholungs-Modus</h2>
+            <div class="form-stack">
+              <div class="form-row">
+                <label for="setting-mode">Wiederholungs- &amp; Pausen-Modus</label>
+                <select id="setting-mode">
+                  <option value="hybrid">Hybrid (Grundübungen 5–8 · Aufbau 8–15 Wdh.)</option>
+                  <option value="powerlifting">Powerlifting-Fokus (Schwer 3–6 Wdh.)</option>
+                  <option value="bodybuilding">Bodybuilding-Fokus (Stretch &amp; Volumen 6–15 Wdh.)</option>
+                </select>
+              </div>
+
+              <div class="inline-two-cols">
+                <div class="form-row">
+                  <label for="setting-age">Alter</label>
+                  <input type="number" id="setting-age" min="16" max="90" value="35" inputmode="numeric">
+                </div>
+                <div class="form-row">
+                  <label for="setting-bw">Körpergewicht (kg)</label>
+                  <div class="inline-field">
+                    <input type="number" id="setting-bw" step="0.1" min="35" max="250" value="82.0" inputmode="decimal">
+                    <button type="button" class="btn-secondary btn-sm" id="btn-save-bw-settings">OK</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="switch-row">
+                <div>
+                  <strong>Gelenk-Primer vor dem Training aktiv</strong>
+                  <small class="muted-text">Kurze Aktivierung für Sprunggelenk, Hüfte oder Schulter.</small>
+                </div>
+                <input type="checkbox" id="setting-hip-mobility" class="switch-input" checked aria-label="Gelenk-Primer aktiv">
+              </div>
+
+              <div class="switch-row">
+                <div>
+                  <strong>Micro-Plates (2 × 0,5 kg) Standard</strong>
+                  <small class="muted-text">Erlaubt 1,0-kg-Feinschritte an der Langhantel.</small>
+                </div>
+                <input type="checkbox" id="setting-microplates" class="switch-input" checked aria-label="Micro-Plates Standard">
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2>🛠️ Zyklus-Steuerung &amp; Werkzeuge</h2>
+            <div class="form-stack">
+              <div class="btn-row">
+                <button type="button" class="btn-secondary btn-sm" id="btn-trigger-deload-manual">Deload (2 Einheiten) starten</button>
+                <button type="button" class="btn-ghost btn-sm" id="btn-load-demo">Demo-Daten laden</button>
+              </div>
+
+              <div class="form-row">
+                <label for="sim-pause-days">Pausen-Re-Entry testen (Tage simulieren)</label>
+                <div class="inline-field">
+                  <input type="number" id="sim-pause-days" min="0" max="60" placeholder="Echtes Datum" inputmode="numeric">
+                  <button type="button" class="btn-secondary btn-sm" id="btn-apply-pause-sim">Test</button>
+                  <button type="button" class="btn-ghost btn-sm" id="btn-clear-pause-sim">Reset</button>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+              <button type="button" class="btn-danger btn-sm" id="btn-factory-reset">Alle lokalen Daten zurücksetzen</button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Echtzeit-Pausen-Timer -->
+    <div class="rest-timer-dock is-hidden" id="rest-timer-dock" role="status" aria-live="off">
+      <div class="timer-progress-bar" id="timer-progress-bar"></div>
+      <div class="timer-content">
+        <div class="timer-info">
+          <span class="timer-label" id="timer-exercise-label">Satzpause</span>
+          <strong class="timer-clock" id="timer-clock">02:30</strong>
+        </div>
+        <div class="timer-controls">
+          <button type="button" class="btn-ghost btn-sm" id="timer-sub-15" aria-label="15 Sekunden weniger">−15s</button>
+          <button type="button" class="btn-ghost btn-sm" id="timer-add-15" aria-label="15 Sekunden mehr">+15s</button>
+          <button type="button" class="btn-secondary btn-sm" id="timer-toggle-pause">Pause</button>
+          <button type="button" class="btn-ghost btn-sm" id="timer-sound-toggle" aria-label="Signalton umschalten" aria-pressed="true">🔔</button>
+          <button type="button" class="btn-primary btn-sm" id="timer-skip">Weiter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG 1: GERÄT BESETZT / ÜBUNG TAUSCHEN (+ EIGENE ÜBUNG) -->
+  <dialog id="modal-swap-exercise" class="app-modal" aria-labelledby="swap-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-blue" id="swap-slot-badge">Slot</span>
+          <h2 id="swap-modal-title">Gerät besetzt? Übung wählen</h2>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-swap-exercise" aria-label="Schließen">✕</button>
+      </div>
+      <p class="muted-text">Jede Übung behält ihr eigenes gespeichertes Arbeitsgewicht &amp; E1RM!</p>
+      <div id="swap-options-list" class="swap-list"></div>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 2: EIGENE ÜBUNG ANLEGEN (FÜR DATENBANK & TRAINING) -->
+  <dialog id="modal-create-exercise" class="app-modal" aria-labelledby="create-ex-title">
+    <form method="dialog" class="modal-card" id="create-ex-form">
+      <div class="modal-header">
+        <h2 id="create-ex-title">Eigene Übung in Datenbank anlegen</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-create-exercise" aria-label="Schließen">✕</button>
+      </div>
+      <div class="form-row">
+        <label for="new-ex-name">Übungsname</label>
+        <input type="text" id="new-ex-name" placeholder="z. B. Pendulum Squat / T-Bar Rudern" required>
+      </div>
+      <div class="inline-two-cols">
+        <div class="form-row">
+          <label for="new-ex-muscle">Muskelgruppe</label>
+          <select id="new-ex-muscle"></select>
+        </div>
+        <div class="form-row">
+          <label for="new-ex-pose">2D-Grafik Vorlage</label>
+          <select id="new-ex-pose"></select>
+        </div>
+      </div>
+      <div class="inline-two-cols">
+        <div class="form-row">
+          <label for="new-ex-equip">Gerätetyp</label>
+          <select id="new-ex-equip">
+            <option value="machine">Maschine (5 kg Schritte)</option>
+            <option value="barbell">Langhantel / Scheiben</option>
+            <option value="dumbbell">Kurzhanteln (2 kg/Hand)</option>
+            <option value="cable_1">Kabelzug 1:1 (5 kg)</option>
+            <option value="cable_2">Kabelzug 2:1 (2,5 kg eff.)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="new-ex-weight">Startgewicht (kg)</label>
+          <input type="number" id="new-ex-weight" step="0.5" min="2" max="320" value="40" inputmode="decimal">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" class="btn-primary btn-lg">Übung in Datenbank speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 3: ÜBUNG AUS DATENBANK INS HEUTIGE TRAINING ÜBERNEHMEN -->
+  <dialog id="modal-assign-db-ex" class="app-modal modal-compact" aria-labelledby="assign-ex-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="assign-ex-title">Übung ins Training einbauen</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-assign-db-ex" aria-label="Schließen">✕</button>
+      </div>
+      <p class="muted-text" id="assign-ex-subtitle"></p>
+      <div id="assign-slot-options" class="swap-list"></div>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 4: DIREKTE ZAHLENEINGABE (NUMPAD) -->
+  <dialog id="modal-numpad" class="app-modal modal-compact" aria-labelledby="numpad-title">
+    <form method="dialog" class="modal-card" id="numpad-form">
+      <div class="modal-header">
+        <h2 id="numpad-title">Wert direkt eingeben</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-numpad" aria-label="Abbrechen">✕</button>
+      </div>
+      <p class="muted-text" id="numpad-hint"></p>
+      <label class="visually-hidden" for="numpad-input">Neuer Zahlenwert</label>
+      <input type="number" id="numpad-input" step="0.5" inputmode="decimal" class="numpad-big-input">
+      <div class="numpad-presets" id="numpad-presets"></div>
+      <label class="switch-row" style="padding:10px;">
+        <span style="font-size:0.88rem;">Für alle folgenden offenen Sätze übernehmen</span>
+        <input type="checkbox" id="numpad-apply-all" class="switch-input" checked>
+      </label>
+      <div class="modal-footer">
+        <button type="submit" class="btn-primary btn-lg">Übernehmen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 5: WISSENS-KARTE + 2D-GRAFIK -->
+  <dialog id="modal-knowledge" class="app-modal" aria-labelledby="knowledge-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-neutral">2D-Ablauf, Technik &amp; Ersatzgeräte</span>
+          <h2 id="knowledge-modal-title">Übungs-Guide</h2>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-knowledge" aria-label="Schließen">✕</button>
+      </div>
+      <div id="knowledge-modal-body" class="modal-body"></div>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 6: WORKOUT ABSCHLUSS -->
+  <dialog id="modal-workout-complete" class="app-modal" aria-labelledby="complete-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-green">Im Verlauf gespeichert</span>
+          <h2 id="complete-modal-title">Training abgeschlossen!</h2>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-workout-complete" aria-label="Schließen">✕</button>
+      </div>
+      <div id="complete-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary btn-lg" id="btn-confirm-next-workout">
+          Weiter zum nächsten Training
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 7: MESOZYKLUS ABSCHLUSS -->
+  <dialog id="modal-mesocycle-complete" class="app-modal" aria-labelledby="meso-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-blue">Zyklus komplett</span>
+          <h2 id="meso-modal-title">18-Einheiten-Zyklus &amp; Deload geschafft!</h2>
+        </div>
+      </div>
+      <div id="meso-complete-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary btn-lg" id="btn-start-new-meso">
+          Neuen Mesozyklus (1/18) starten
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 8: VERLAUFS-EINHEIT BEARBEITEN -->
+  <dialog id="modal-edit-history" class="app-modal" aria-labelledby="edit-history-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="edit-history-title">Trainingseinheit bearbeiten</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="modal-edit-history" aria-label="Schließen">✕</button>
+      </div>
+      <div id="edit-history-body" class="modal-body"></div>
+      <div class="modal-footer btn-row">
+        <button type="button" class="btn-danger" id="btn-delete-workout-confirm">🗑️ Workout löschen</button>
+        <button type="button" class="btn-primary" style="flex:1;" id="btn-save-history-edits">Änderungen speichern</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
